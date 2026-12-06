@@ -10,6 +10,7 @@ import sys
 from mfli_driver import MFLIDriver
 from digilent_driver import DigilentDriver
 from simulated_daq import SimulatedDAQ
+from messor_driver import MessorDriver
 from zaber_driver import ZaberDriver
 import time
 import si_prefix as si
@@ -423,7 +424,7 @@ class FTSApp:
         self.daqTypeLabel.grid(row=0, column=0, sticky="E", padx=5, pady=5)
 
         self.daqTypeCombo = ctk.CTkComboBox(master=self.settingsTabs.tab("Conn"),
-                                             values=["MFLI", "ADP2230", "Simulated"],
+                                             values=["MFLI", "ADP2230", "MESSOR", "Simulated"],
                                              state="readonly",
                                              width=140,
                                              command=self.onCmdDAQTypeChanged)
@@ -526,6 +527,15 @@ class FTSApp:
         self.simulatedNoiseValueLabel = ctk.CTkLabel(master=self.settingsTabs.tab("Conn"),
                                                       text="0.10",
                                                       font=ctk.CTkFont(size=12))
+
+        self.messorAddressLabel = ctk.CTkLabel(master=self.settingsTabs.tab("Conn"),
+                                               text="Messor addr (usb | tcp:host | /dev/...)",
+                                               font=ctk.CTkFont(size=11))
+
+        self.messorAddressBox = ctk.CTkTextbox(master=self.settingsTabs.tab("Conn"),
+                                                width=140, height=30)
+        self.messorAddressBox.configure(wrap='none')
+        self.messorAddressBox.insert("0.0", self.appSettings.get("messorAddress", ""))
 
         # show the correct controls for the current DAQ type
         self._showDAQControls(self.daqTypeCombo.get())
@@ -1232,6 +1242,18 @@ class FTSApp:
 
             logging.info(f"Attempting to connect to hardware. Zaber port: {strippedZaberPort} and Simulated DAQ")
 
+        elif daqType == "MESSOR":
+            strippedMessorAddr = self.messorAddressBox.get("0.0", "end").replace(' ', '').replace('\t', '').replace('\n', '').replace('\r', '')
+            self.appSettings["messorAddress"] = strippedMessorAddr
+
+            self.DAQDriver = MessorDriver()
+            self.ApplicationController.DAQDriver = self.DAQDriver
+            # the address string carries the transport (USB auto / tcp:host / serial port)
+            self.ApplicationController.setDAQDeviceName(strippedMessorAddr if strippedMessorAddr else "MESSOR")
+            self.ApplicationController.setDAQIP("")
+
+            logging.info(f"Attempting to connect to hardware. Zaber port: {strippedZaberPort} and Messor DAQ at '{strippedMessorAddr}'")
+
         self.ApplicationController.daqType = daqType
         self.ApplicationController.setZaberPort(strippedZaberPort)
         self.ApplicationController.performInitialization()
@@ -1240,7 +1262,8 @@ class FTSApp:
         # hide all DAQ-specific controls first
         for widget in [self.mfliIDLabel, self.mfliIDBox,
                        self.digilentRangeLabel, self.digilentRangeCombo, self.digilentInfoLabel,
-                       self.simulatedNoiseLabel, self.simulatedNoiseSlider]:
+                       self.simulatedNoiseLabel, self.simulatedNoiseSlider,
+                       self.messorAddressLabel, self.messorAddressBox]:
             widget.grid_forget()
 
         if daqType == "MFLI":
@@ -1256,6 +1279,12 @@ class FTSApp:
             self.simulatedNoiseSlider.grid(row=5, column=1, sticky="EW", padx=5, pady=5)
             self.simulatedNoiseSlider.set(float(self.appSettings.get("simulatedNoiseLevel", "0.1")))
             self._updateNoiseLabel()
+
+        elif daqType == "MESSOR":
+            self.messorAddressLabel.grid(row=5, column=0, sticky="W", padx=5, pady=5)
+            self.messorAddressBox.grid(row=5, column=1, sticky="E", padx=5, pady=5)
+            self.messorAddressBox.delete("0.0", "end")
+            self.messorAddressBox.insert("0.0", self.appSettings.get("messorAddress", ""))
 
     def onCmdDAQTypeChanged(self, selectedType):
         self.appSettings["daqType"] = selectedType

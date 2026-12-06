@@ -88,5 +88,6 @@ def getDefaultSettings():
     defaultSettings["daqType"] = "MFLI"
     defaultSettings["simulatedNoiseLevel"] = "0.1"
     defaultSettings["digilentRange"] = "5"
+    defaultSettings["messorAddress"] = ""
 
     return  defaultSettings
